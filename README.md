@@ -179,5 +179,5 @@ All endpoints require Firebase Bearer token in `Authorization` header.
 
 ## Built by
 
-**Ghusharib Najam** — Flutter Developer  
+**Ghusharib Najam** 
 [github.com/ghusharibdev](https://github.com/ghusharibdev) · [linkedin.com/in/ghusharib-najam-3a91531a4](https://linkedin.com/in/ghusharib-najam-3a91531a4)
