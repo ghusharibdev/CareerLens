@@ -136,7 +136,7 @@ careerlens/
 
 ### Backend
 
-Use Node.js 22.13 or later. ONNX Runtime includes CPU binaries, so the install command skips optional GPU downloads.
+Use Node.js 26.15.0 LTS (`nvm use` from `backend/`). ONNX Runtime includes CPU binaries, so the install command skips optional GPU downloads.
 
 ```bash
 cd backend
@@ -151,6 +151,8 @@ npm test
 For a hosted backend with Application Default Credentials, leave `FIREBASE_SERVICE_ACCOUNT_PATH` unset. The first embedding request downloads the MiniLM model if it is missing from the Hugging Face cache.
 
 ### Flutter
+
+Use Flutter 3.50.3 stable with Dart 3.14.3. Android uses the Flutter 3.50 toolchain and supports JDK 25 LTS. The Firebase Apple SDK requires iOS 15 and macOS 11 or later and uses Swift Package Manager.
 
 Enable Firebase Email/Password sign-in and create a Firestore database. Configure your Flutter targets with FlutterFire and use the same Firebase project as the backend.
 
@@ -167,10 +169,12 @@ The current upload path sends the PDF directly to the API and accepts text-based
 
 ### Environment Variables
 
+Use a Groq **Free plan** API key. Chat and match default to Qwen 3.8 27B (preview). If the primary model is unavailable or rate-limited, chat can use GPT-OSS 20B and match can use GPT-OSS 120B. Both fallbacks are listed on the [Free plan limits page](https://console.groq.com/docs/rate-limits). Long inputs are shortened to fit the request budget. The local MiniLM embedding model stays the same so existing resume vectors remain searchable.
+
 ```env
 GROQ_API_KEY=
-GROQ_CHAT_MODEL=openai/gpt-oss-20b
-GROQ_MATCH_MODEL=openai/gpt-oss-120b
+GROQ_CHAT_MODEL=qwen/qwen3.8-27b
+GROQ_MATCH_MODEL=qwen/qwen3.8-27b
 QDRANT_ENDPOINT=
 QDRANT_API_KEY=
 REDIS_URL=

@@ -73,13 +73,13 @@ export async function searchResume(userId, queries) {
   const index = getFirestore().collection('resumeIndexes').doc(userId);
   const readVersion = async () => (await index.get()).get('version') ?? null;
   const search = async (version) => {
-    const results = await Promise.all(queries.map(({ limit }, index) => qdrant.search(collection, {
-      vector: vectors[index],
+    const results = await Promise.all(queries.map(({ limit }, index) => qdrant.query(collection, {
+      query: vectors[index],
       limit,
       filter: versionFilter(version),
       with_payload: ['text'],
     })));
-    return [...new Set(results.flatMap((points) => points.map((point) => point.payload?.text))
+    return [...new Set(results.flatMap(({ points }) => points.map((point) => point.payload?.text))
       .filter((text) => typeof text === 'string' && text.trim()))];
   };
 

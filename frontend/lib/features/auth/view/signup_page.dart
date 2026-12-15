@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
 import '../viewmodel/auth_viewmodel.dart';
@@ -57,7 +57,7 @@ class _SignupPageState extends State<SignupPage> {
                 decoration: BoxDecoration(
                   color: AppTheme.accentDim,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppTheme.accent.withOpacity(0.4)),
+                  border: Border.all(color: AppTheme.accent.withValues(alpha: 0.4)),
                 ),
                 child: const Icon(Icons.work_outline_rounded, color: AppTheme.accent, size: 24),
               ).animate().fadeIn(duration: 400.ms),
@@ -103,9 +103,9 @@ class _SignupPageState extends State<SignupPage> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppTheme.danger.withOpacity(0.08),
+                        color: AppTheme.danger.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppTheme.danger.withOpacity(0.3)),
+                        border: Border.all(color: AppTheme.danger.withValues(alpha: 0.3)),
                       ),
                       child: Text(_error!, style: const TextStyle(color: AppTheme.danger, fontSize: 13)),
                     ),

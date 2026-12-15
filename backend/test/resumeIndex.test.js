@@ -49,8 +49,8 @@ mock.module('@qdrant/js-client-rest', {
         assert.equal(options.wait, true);
         points.push(...options.points);
       }
-      async search(_, { filter }) {
-        return points.filter((point) => matchesVersion(point, filter));
+      async query(_, { filter }) {
+        return { points: points.filter((point) => matchesVersion(point, filter)) };
       }
       async delete(_, { filter }) {
         points = points.filter((point) => !matchesVersion(point, filter));

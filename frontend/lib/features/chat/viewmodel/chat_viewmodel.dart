@@ -1,5 +1,5 @@
 import 'package:uuid/uuid.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/constants/app_constants.dart';
 import '../model/chat_message.dart';

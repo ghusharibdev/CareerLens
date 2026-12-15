@@ -1,7 +1,10 @@
-import 'package:flutter/material.dart';
+import 'dart:typed_data';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:file_picker/file_picker.dart';
 import '../viewmodel/resume_viewmodel.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/widgets.dart';
 
@@ -30,20 +33,25 @@ class _ResumePageState extends State<ResumePage> {
     if (_picking || _vm.loading) return;
     _picking = true;
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final file = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: ['pdf'],
-        withData: true,
       );
-      if (!mounted || result == null) return;
-      final file = result.files.single;
-      final bytes = file.bytes;
-      if (bytes == null) {
-        _vm.error = 'Could not read the selected PDF.';
-        _refresh();
-        return;
+      if (!mounted || file == null) return;
+
+      final bytes = BytesBuilder(copy: false);
+      await for (final chunk in file.readAsByteStream()) {
+        if (!mounted) return;
+        if (bytes.length + chunk.length > AppConstants.maxResumeBytes) {
+          _vm.error = 'Choose a PDF that is 5 MiB or smaller.';
+          _refresh();
+          return;
+        }
+        bytes.add(chunk);
       }
-      await _vm.uploadResumeBytes(bytes, file.name, _refresh);
+      if (mounted) {
+        await _vm.uploadResumeBytes(bytes.takeBytes(), file.name, _refresh);
+      }
     } catch (_) {
       _vm.error = 'Could not open the file picker.';
       _refresh();
@@ -136,9 +144,9 @@ class _ResumeEmpty extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppTheme.danger.withOpacity(0.08),
+              color: AppTheme.danger.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppTheme.danger.withOpacity(0.3)),
+              border: Border.all(color: AppTheme.danger.withValues(alpha: 0.3)),
             ),
             child: Text(vm.error!,
                 style: const TextStyle(color: AppTheme.danger, fontSize: 13)),
@@ -191,7 +199,7 @@ class _ResumeUploaded extends StatelessWidget {
       leading: Container(
         width: 44, height: 44,
         decoration: BoxDecoration(
-          color: AppTheme.success.withOpacity(0.12),
+          color: AppTheme.success.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(12),
         ),
         child: const Icon(Icons.description_outlined,

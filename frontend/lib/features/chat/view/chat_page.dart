@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../viewmodel/chat_viewmodel.dart';
 import '../model/chat_message.dart';
@@ -281,7 +281,7 @@ class _TypingIndicatorState extends State<_TypingIndicator> with TickerProviderS
             width: 6, height: 6,
             margin: const EdgeInsets.symmetric(horizontal: 2),
             decoration: BoxDecoration(
-              color: AppTheme.textMuted.withOpacity(0.3 + _controllers[i].value * 0.7),
+              color: AppTheme.textMuted.withValues(alpha: 0.3 + _controllers[i].value * 0.7),
               shape: BoxShape.circle,
             ),
           ),

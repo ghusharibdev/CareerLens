@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -192,9 +192,9 @@ class _StatChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
+        color: color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withOpacity(0.2)),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
       ),
       child: Row(
         children: [
@@ -203,7 +203,7 @@ class _StatChip extends StatelessWidget {
                   color: color, fontWeight: FontWeight.w700, fontSize: 16)),
           const SizedBox(width: 6),
           Text(label,
-              style: TextStyle(color: color.withOpacity(0.8), fontSize: 12)),
+              style: TextStyle(color: color.withValues(alpha: 0.8), fontSize: 12)),
         ],
       ),
     );
