@@ -1,23 +1,18 @@
-import express from 'express';
-import cors from 'cors';
-import * as dotenv from 'dotenv';
-dotenv.config();
+import 'dotenv/config';
+import { createApp } from './app.js';
+import { initializeFirebase, verifyFirebaseToken } from './middleware/verifyFirebaseToken.js';
+import { embedResume } from './services/embedResume.js';
+import { matchJob } from './services/matchJob.js';
+import { chatResume } from './services/chatResume.js';
 
-import resumeRouter from './routes/resume.js';
-import matchRouter from './routes/match.js';
-import chatRouter from './routes/chat.js';
+initializeFirebase();
 
-const app = express();
-
-app.use(cors({ origin: '*' }));
-
-app.use(express.json());
-
-app.use('/api/resume', resumeRouter);
-app.use('/api/match', matchRouter);
-app.use('/api/chat', chatRouter);
-
-app.get('/health', (_, res) => res.json({ status: 'ok' }));
-
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`🚀 CareerLens backend running on port ${PORT}`));
+const app = createApp({
+  authenticate: verifyFirebaseToken,
+  embedResume,
+  matchJob,
+  chatResume,
+  allowedOrigins: process.env.CORS_ORIGINS?.split(',').map((origin) => origin.trim()).filter(Boolean) || '*',
+});
+const port = Number(process.env.PORT || 3000);
+app.listen(port, () => console.log(`CareerLens backend running on port ${port}`));

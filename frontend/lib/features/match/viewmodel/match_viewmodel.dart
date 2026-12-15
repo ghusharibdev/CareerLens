@@ -9,15 +9,14 @@ class MatchViewModel {
   String? error;
   MatchResultModel? result;
 
-  Future<void> loadExistingResult(String jobId, VoidCallback onUpdate) async {
-    final doc = await FirebaseFirestore.instance.collection('jobs').doc(jobId).get();
-    if (doc.exists && doc.data()?['matchResult'] != null) {
-      result = MatchResultModel.fromMap(doc.data()!['matchResult']);
-      onUpdate();
-    }
+  void restoreResult(Object? savedResult) {
+    result = savedResult is Map<String, dynamic>
+        ? MatchResultModel.fromMap(savedResult)
+        : null;
   }
 
   Future<void> analyzeMatch(String jobId, String jobDescription, VoidCallback onUpdate) async {
+    if (loading) return;
     loading = true;
     error = null;
     onUpdate();
@@ -28,19 +27,19 @@ class MatchViewModel {
         data: {'jobDescription': jobDescription},
       );
 
-      result = MatchResultModel.fromMap(response.data['result']);
+      final analysis = MatchResultModel.fromMap(response.data['result']);
 
       // Save result back to Firestore under this job
       await FirebaseFirestore.instance.collection('jobs').doc(jobId).update({
-        'matchScore': result!.matchScore,
-        'matchResult': result!.toMap(),
+        'matchScore': analysis.matchScore,
+        'matchResult': analysis.toMap(),
       });
 
+      result = analysis;
+    } catch (err) {
+      error = ApiClient.errorMessage(err, 'Could not save the match analysis. Try again.');
+    } finally {
       loading = false;
-      onUpdate();
-    } catch (e) {
-      loading = false;
-      error = e.toString();
       onUpdate();
     }
   }

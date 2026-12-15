@@ -3,6 +3,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
 import '../viewmodel/jobs_viewmodel.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/widgets.dart';
 
 class AddJobPage extends StatefulWidget {
@@ -25,18 +26,42 @@ class _AddJobPageState extends State<AddJobPage> {
     _jdCtrl.addListener(() => setState(() {}));
   }
 
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _companyCtrl.dispose();
+    _jdCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _save() async {
-    if (_titleCtrl.text.isEmpty || _companyCtrl.text.isEmpty || _jdCtrl.text.isEmpty) {
+    if (_loading) return;
+    final title = _titleCtrl.text.trim();
+    final company = _companyCtrl.text.trim();
+    final description = _jdCtrl.text.trim();
+    if (title.isEmpty || company.isEmpty || description.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please fill all fields')),
       );
       return;
     }
+    if (description.length > AppConstants.maxJobDescriptionLength) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please shorten the job description.')),
+      );
+      return;
+    }
     setState(() => _loading = true);
-    await _vm.addJob(_titleCtrl.text.trim(), _companyCtrl.text.trim(), _jdCtrl.text.trim());
-    if (mounted) {
-      setState(() => _loading = false);
-      context.pop();
+    try {
+      await _vm.addJob(title, company, description);
+      if (mounted) context.pop();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save the job. Please try again.')),
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
 

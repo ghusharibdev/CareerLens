@@ -1,40 +1,97 @@
+import { randomUUID } from 'node:crypto';
 import { QdrantClient } from '@qdrant/js-client-rest';
-import * as dotenv from 'dotenv';
-dotenv.config();
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { RequestError } from '../http-errors.js';
+import { embeddings } from './embeddings.js';
 
-export const qdrant = new QdrantClient({
+const qdrant = new QdrantClient({
   url: process.env.QDRANT_ENDPOINT,
   apiKey: process.env.QDRANT_API_KEY,
+  timeout: 10000,
 });
 
-// Upsert vectors into a collection (creates collection if not exists)
-export const upsertVectors = async (collectionName, vectors, payloads) => {
-  // Check if collection exists, create if not
-  const collections = await qdrant.getCollections();
-  const exists = collections.collections.some((c) => c.name === collectionName);
+const versionFilter = (version) => ({
+  must: [version
+    ? { key: 'version', match: { value: version } }
+    : { is_empty: { key: 'version' } }],
+});
 
+export async function replaceResumeIndex(userId, fileName, texts, vectors) {
+  if (!vectors.length || vectors.length !== texts.length) {
+    throw new Error('The resume embedding is incomplete.');
+  }
+  const collection = `resume_${userId}`;
+  const { exists } = await qdrant.collectionExists(collection);
   if (!exists) {
-    await qdrant.createCollection(collectionName, {
-      vectors: { size: 384, distance: 'Cosine' }, // 384 = MiniLM-L6-v2 output size
-    });
+    try {
+      await qdrant.createCollection(collection, {
+        vectors: { size: 384, distance: 'Cosine' },
+      });
+    } catch (err) {
+      if (!(await qdrant.collectionExists(collection)).exists) throw err;
+    }
   }
 
-  // Build points array
-  const points = vectors.map((vector, i) => ({
-    id: Date.now() + i,
+  const version = randomUUID();
+  const points = vectors.map((vector, index) => ({
+    id: randomUUID(),
     vector,
-    payload: payloads[i],
+    payload: { version, text: texts[index] },
   }));
+  await qdrant.upsert(collection, { points, wait: true });
 
-  await qdrant.upsert(collectionName, { points });
-};
-
-// Search similar vectors
-export const searchVectors = async (collectionName, queryVector, topK = 5) => {
-  const results = await qdrant.search(collectionName, {
-    vector: queryVector,
-    limit: topK,
-    with_payload: true,
+  const db = getFirestore();
+  const resume = db.collection('resumes').doc(userId);
+  const index = db.collection('resumeIndexes').doc(userId);
+  const user = db.collection('users').doc(userId);
+  const previousVersion = await db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(index);
+    transaction.set(index, { version });
+    transaction.set(resume, {
+      userId,
+      fileName,
+      uploadedAt: FieldValue.serverTimestamp(),
+    });
+    transaction.set(user, { uid: userId, hasResume: true }, { merge: true });
+    return snapshot.get('version') ?? null;
   });
-  return results.map((r) => r.payload.text); // return raw text chunks
-};
+
+  try {
+    await qdrant.delete(collection, { filter: versionFilter(previousVersion), wait: true });
+  } catch (err) {
+    // The Firestore version already prevents the prior vectors from being served.
+    console.warn('Previous resume vector cleanup failed', err.name);
+  }
+}
+
+export async function searchResume(userId, queries) {
+  const collection = `resume_${userId}`;
+  if (!(await qdrant.collectionExists(collection)).exists) {
+    throw new RequestError(409, 'Upload your resume before using AI features.');
+  }
+  const vectors = await embeddings.embedDocuments(queries.map(({ text }) => text));
+  const index = getFirestore().collection('resumeIndexes').doc(userId);
+  const readVersion = async () => (await index.get()).get('version') ?? null;
+  const search = async (version) => {
+    const results = await Promise.all(queries.map(({ limit }, index) => qdrant.search(collection, {
+      vector: vectors[index],
+      limit,
+      filter: versionFilter(version),
+      with_payload: ['text'],
+    })));
+    return [...new Set(results.flatMap((points) => points.map((point) => point.payload?.text))
+      .filter((text) => typeof text === 'string' && text.trim()))];
+  };
+
+  let version = await readVersion();
+  let chunks = await search(version);
+  if (!chunks.length) {
+    const currentVersion = await readVersion();
+    if (currentVersion !== version) {
+      version = currentVersion;
+      chunks = await search(version);
+    }
+  }
+  if (!chunks.length) throw new RequestError(409, 'No indexed resume was found. Upload your resume and try again.');
+  return { chunks, version };
+}

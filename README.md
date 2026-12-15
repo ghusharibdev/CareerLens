@@ -35,12 +35,11 @@ All of this is powered by a real RAG pipeline — not generic AI advice.
 |---|---|
 | Mobile | Flutter (MVVM + setState) |
 | Auth & Database | Firebase Auth + Firestore |
-| File Storage | Supabase Storage |
 | Backend | Node.js + Express |
-| AI Pipeline | LangChain.js + Groq (llama-3.3-70b) |
+| AI Pipeline | LangChain text splitting + Groq |
 | Vector Store | Qdrant Cloud |
 | Embeddings | HuggingFace Transformers (free, local) |
-| Chat History | Redis (Upstash) |
+| Chat History | Redis (optional) |
 
 <br/>
 
@@ -50,7 +49,7 @@ All of this is powered by a real RAG pipeline — not generic AI advice.
 Resume Upload
     │
     ▼
-PDF → LangChain PDFLoader
+PDF → in-memory text extraction (PDF.js)
     │
     ▼
 RecursiveCharacterTextSplitter (800 chunk, 100 overlap)
@@ -59,7 +58,10 @@ RecursiveCharacterTextSplitter (800 chunk, 100 overlap)
 HuggingFace all-MiniLM-L6-v2 embeddings (free, runs locally)
     │
     ▼
-Qdrant Cloud — stored in per-user collection: resume_{userId}
+Qdrant Cloud → versioned vectors in resume_{userId}
+    │
+    ▼
+Firestore publishes the active index after the vector write completes
 
 ──────────────────────────────────────────────────────
 
@@ -70,7 +72,7 @@ JD embedded → similarity search (top 6 resume chunks)
 + fixed skills query → merged & deduplicated
     │
     ▼
-Groq LLM (llama-3.3-70b, temp=0.1) → structured JSON
+Groq LLM → validated JSON
     │
     ▼
 { matchScore, matchedSkills, skillGaps, talkingPoints, suggestedQuestions }
@@ -134,33 +136,47 @@ careerlens/
 
 ### Backend
 
+Use Node.js 22.13 or later. ONNX Runtime includes CPU binaries, so the install command skips optional GPU downloads.
+
 ```bash
 cd backend
-npm install
+ONNXRUNTIME_NODE_INSTALL=skip npm ci
 cp .env.example .env
-# Fill in: GROQ_API_KEY, QDRANT_ENDPOINT, QDRANT_API_KEY, REDIS_URL
-# Add serviceAccountKey.json from Firebase Console → Service Accounts
-node src/index.js
+# Set the Groq and Qdrant credentials. Redis is optional.
+# For local development, point FIREBASE_SERVICE_ACCOUNT_PATH at a service account JSON file.
+npm start
+npm test
 ```
+
+For a hosted backend with Application Default Credentials, leave `FIREBASE_SERVICE_ACCOUNT_PATH` unset. The first embedding request downloads the MiniLM model if it is missing from the Hugging Face cache.
 
 ### Flutter
 
+Enable Firebase Email/Password sign-in and create a Firestore database. Configure your Flutter targets with FlutterFire and use the same Firebase project as the backend.
+
 ```bash
 cd frontend
-flutterfire configure       # generates firebase_options.dart
+flutterfire configure
 flutter pub get
-flutter run
+flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:3000
 ```
+
+For the Android emulator use `--dart-define=API_BASE_URL=http://10.0.2.2:3000`. For production or a physical device, set `API_BASE_URL` to your reachable HTTPS backend. The checked-in Firestore rules scope each user's account, job, and resume records. Review them alongside your existing project's rules before deploying them. The backend publishes resume metadata and keeps the active index pointer server-side.
+
+The current upload path sends the PDF directly to the API and accepts text-based PDFs up to 5 MiB and 20 pages. If you ran an earlier version, review any PDFs already stored in your Supabase bucket separately.
 
 ### Environment Variables
 
 ```env
-GROQ_API_KEY=               # console.groq.com — free
-QDRANT_ENDPOINT=            # cloud.qdrant.io — free tier
-QDRANT_API_KEY=             # same dashboard
-REDIS_URL=                  # upstash.com — free tier
+GROQ_API_KEY=
+GROQ_CHAT_MODEL=openai/gpt-oss-20b
+GROQ_MATCH_MODEL=openai/gpt-oss-120b
+QDRANT_ENDPOINT=
+QDRANT_API_KEY=
+REDIS_URL=
 FIREBASE_SERVICE_ACCOUNT_PATH=./serviceAccountKey.json
 PORT=3000
+# CORS_ORIGINS=https://your-web-app.example
 ```
 
 <br/>
@@ -173,7 +189,7 @@ PORT=3000
 | POST | `/api/match` | Match job description against resume via RAG |
 | POST | `/api/chat` | Chat with resume using RAG + Redis history |
 
-All endpoints require Firebase Bearer token in `Authorization` header.
+The AI endpoints require a Firebase Bearer token in the `Authorization` header. GET `/health` checks that the HTTP service is running.
 
 <br/>
 

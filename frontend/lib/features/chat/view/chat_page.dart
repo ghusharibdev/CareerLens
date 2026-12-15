@@ -3,6 +3,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import '../viewmodel/chat_viewmodel.dart';
 import '../model/chat_message.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/constants/app_constants.dart';
 
 class ChatPage extends StatefulWidget {
   const ChatPage({super.key});
@@ -24,18 +25,34 @@ class _ChatPageState extends State<ChatPage> {
     'What projects have I built?',
   ];
 
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _send(String text) async {
     if (text.trim().isEmpty || _sending) return;
+    if (text.trim().length > AppConstants.maxQuestionLength) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please shorten your question.')),
+      );
+      return;
+    }
     _ctrl.clear();
     setState(() => _sending = true);
-    await _vm.sendMessage(text.trim(), () => setState(() {}));
+    await _vm.sendMessage(text.trim(), () {
+      if (mounted) setState(() {});
+    });
+    if (!mounted) return;
     setState(() => _sending = false);
     _scrollToBottom();
   }
 
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollCtrl.hasClients) {
+      if (mounted && _scrollCtrl.hasClients) {
         _scrollCtrl.animateTo(
           _scrollCtrl.position.maxScrollExtent,
           duration: const Duration(milliseconds: 300),
@@ -73,7 +90,7 @@ class _ChatPageState extends State<ChatPage> {
           if (_vm.messages.isNotEmpty)
             IconButton(
               icon: const Icon(Icons.refresh_outlined, size: 20),
-              onPressed: () => _vm.clearChat(() => setState(() {})),
+              onPressed: _sending ? null : () => _vm.clearChat(() => setState(() {})),
               tooltip: 'Clear chat',
             ),
         ],

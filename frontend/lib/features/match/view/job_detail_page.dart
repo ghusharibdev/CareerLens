@@ -3,6 +3,7 @@ import 'package:careerlens/features/match/viewmodel/match_viewmodel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/widgets.dart';
 import '../../jobs/model/job_model.dart';
@@ -20,6 +21,8 @@ class _JobDetailPageState extends State<JobDetailPage> {
   final _matchVm = MatchViewModel();
   final _jobsVm = JobsViewModel();
   JobModel? _job;
+  String? _loadError;
+  bool _updating = false;
 
   @override
   void initState() {
@@ -27,23 +30,70 @@ class _JobDetailPageState extends State<JobDetailPage> {
     _loadJob();
   }
 
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
   Future<void> _loadJob() async {
-    final doc = await FirebaseFirestore.instance
-        .collection('jobs')
-        .doc(widget.jobId)
-        .get();
-    if (doc.exists && mounted) {
-      setState(() => _job = JobModel.fromMap(doc.data()!, doc.id));
-      // Load existing match result if any
-      _matchVm.loadExistingResult(widget.jobId, () => setState(() {}));
+    setState(() => _loadError = null);
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('jobs')
+          .doc(widget.jobId)
+          .get();
+      if (!mounted) return;
+      final data = doc.data();
+      if (data == null) {
+        setState(() => _loadError = 'This job could not be found.');
+        return;
+      }
+      setState(() {
+        _job = JobModel.fromMap(data, doc.id);
+        _matchVm.restoreResult(data['matchResult']);
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadError = 'Could not load this job.');
+    }
+  }
+
+  Future<void> _updateJob(String value) async {
+    if (_updating) return;
+    setState(() => _updating = true);
+    try {
+      if (value == 'delete') {
+        await _jobsVm.deleteJob(widget.jobId);
+        if (mounted) context.go('/home');
+      } else {
+        await _jobsVm.updateStatus(widget.jobId, value);
+        if (mounted) setState(() => _job = _job!.copyWith(status: value));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not update this job. Try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _updating = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     if (_job == null) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator(color: AppTheme.accent)),
+      return Scaffold(
+        appBar: AppBar(title: const Text('Job details')),
+        body: Center(
+          child: _loadError == null
+              ? const CircularProgressIndicator(color: AppTheme.accent)
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_loadError!),
+                    TextButton(onPressed: _loadJob, child: const Text('Try again')),
+                  ],
+                ),
+        ),
       );
     }
 
@@ -54,15 +104,8 @@ class _JobDetailPageState extends State<JobDetailPage> {
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert),
             color: AppTheme.surface,
-            onSelected: (val) async {
-              if (val == 'delete') {
-                await _jobsVm.deleteJob(widget.jobId);
-                if (mounted) Navigator.pop(context);
-              } else {
-                await _jobsVm.updateStatus(widget.jobId, val);
-                setState(() => _job = _job!.copyWith(status: val));
-              }
-            },
+            enabled: !_updating && !_matchVm.loading,
+            onSelected: _updateJob,
             itemBuilder: (_) => [
               const PopupMenuItem(value: 'applied', child: Text('Mark Applied', style: TextStyle(color: AppTheme.textPrimary))),
               const PopupMenuItem(value: 'interview', child: Text('Mark Interview', style: TextStyle(color: AppTheme.warning))),
@@ -90,7 +133,7 @@ class _JobDetailPageState extends State<JobDetailPage> {
                   ),
                   child: Center(
                     child: Text(
-                      _job!.company[0].toUpperCase(),
+                      _job!.company.isEmpty ? '?' : _job!.company[0].toUpperCase(),
                       style: const TextStyle(color: AppTheme.accent, fontWeight: FontWeight.w700, fontSize: 20),
                     ),
                   ),
@@ -113,40 +156,26 @@ class _JobDetailPageState extends State<JobDetailPage> {
 
           const SizedBox(height: 16),
 
-          // Analyze button / loading / result
-          if (_matchVm.result == null && !_matchVm.loading)
-            SizedBox(
-              width: double.infinity,
-              child: AppButton(
-                label: 'Analyze Match with AI',
-                icon: Icons.auto_awesome,
-                onTap: () => _matchVm.analyzeMatch(
-                  widget.jobId,
-                  _job!.jobDescription,
-                  () => setState(() {}),
-                ),
+          if (_matchVm.loading)
+            const Center(child: CircularProgressIndicator(color: AppTheme.accent))
+          else ...[
+            if (_matchVm.error != null)
+              AppCard(
+                child: Text(_matchVm.error!,
+                    style: const TextStyle(color: AppTheme.danger)),
               ),
-            ).animate().fadeIn(delay: 100.ms)
-          else if (_matchVm.loading)
-            AppCard(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const SizedBox(
-                    width: 20, height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.accent),
-                  ),
-                  const SizedBox(width: 14),
-                  Text('Analyzing your match...', style: Theme.of(context).textTheme.bodyMedium),
-                ],
-              ),
-            ).animate().fadeIn()
-          else if (_matchVm.error != null)
-            AppCard(
-              child: Text(_matchVm.error!, style: const TextStyle(color: AppTheme.danger)),
-            )
-          else if (_matchVm.result != null)
-            _MatchResult(result: _matchVm.result!).animate().fadeIn(delay: 100.ms),
+            if (_matchVm.result != null)
+              _MatchResult(result: _matchVm.result!),
+            AppButton(
+              label: _matchVm.result == null ? 'Analyze Match with AI' : 'Re-analyze match',
+              icon: Icons.auto_awesome,
+              onTap: () {
+                if (!_updating) {
+                  _matchVm.analyzeMatch(widget.jobId, _job!.jobDescription, _refresh);
+                }
+              },
+            ),
+          ],
 
           const SizedBox(height: 16),
 

@@ -19,9 +19,17 @@ class _LoginPageState extends State<LoginPage> {
   bool _loading = false;
   String? _error;
 
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _passCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _login() async {
+    if (_loading) return;
     setState(() { _loading = true; _error = null; });
-    final err = await _vm.signIn(_emailCtrl.text.trim(), _passCtrl.text.trim());
+    final err = await _vm.signIn(_emailCtrl.text.trim(), _passCtrl.text);
     if (mounted) {
       setState(() { _loading = false; _error = err; });
       if (err == null) context.go('/home');

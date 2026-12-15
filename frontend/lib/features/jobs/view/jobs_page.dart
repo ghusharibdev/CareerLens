@@ -16,6 +16,7 @@ class JobsPage extends StatefulWidget {
 
 class _JobsPageState extends State<JobsPage> {
   final _vm = JobsViewModel();
+  late final _jobs = _vm.jobsStream();
 
   Future<void> _logout() async {
     await FirebaseAuth.instance.signOut();
@@ -53,14 +54,14 @@ class _JobsPageState extends State<JobsPage> {
         label: const Text('Add Job', style: TextStyle(fontWeight: FontWeight.w600)),
       ),
       body: StreamBuilder<List<JobModel>>(
-        stream: _vm.jobsStream(),
+        stream: _jobs,
         builder: (context, snap) {
           if (snap.hasError) {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Error: ${snap.error}',
+                  'Could not load your saved jobs.',
                   style: const TextStyle(color: AppTheme.danger, fontSize: 13),
                   textAlign: TextAlign.center,
                 ),

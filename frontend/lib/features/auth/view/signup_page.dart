@@ -20,11 +20,20 @@ class _SignupPageState extends State<SignupPage> {
   bool _loading = false;
   String? _error;
 
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _emailCtrl.dispose();
+    _passCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _signup() async {
+    if (_loading) return;
     setState(() { _loading = true; _error = null; });
     final err = await _vm.signUp(
       _emailCtrl.text.trim(),
-      _passCtrl.text.trim(),
+      _passCtrl.text,
       _nameCtrl.text.trim(),
     );
     if (mounted) {

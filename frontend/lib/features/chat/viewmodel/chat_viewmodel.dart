@@ -6,7 +6,7 @@ import '../model/chat_message.dart';
 
 class ChatViewModel {
   final List<ChatMessage> messages = [];
-  final String conversationId = const Uuid().v4();
+  String _conversationId = const Uuid().v4();
   final _uuid = const Uuid();
 
   Future<void> sendMessage(String text, VoidCallback onUpdate) async {
@@ -33,7 +33,7 @@ class ChatViewModel {
         AppConstants.chatEndpoint,
         data: {
           'question': text,
-          'conversationId': conversationId,
+          'conversationId': _conversationId,
         },
       );
 
@@ -47,12 +47,12 @@ class ChatViewModel {
           timestamp: DateTime.now(),
         );
       }
-    } catch (e) {
+    } catch (error) {
       final idx = messages.indexWhere((m) => m.id == loadingId);
       if (idx != -1) {
         messages[idx] = ChatMessage(
           id: loadingId,
-          text: 'Something went wrong. Please try again.',
+          text: ApiClient.errorMessage(error, 'Could not answer your question. Try again.'),
           isUser: false,
           timestamp: DateTime.now(),
         );
@@ -63,6 +63,7 @@ class ChatViewModel {
   }
 
   void clearChat(VoidCallback onUpdate) {
+    _conversationId = _uuid.v4();
     messages.clear();
     onUpdate();
   }

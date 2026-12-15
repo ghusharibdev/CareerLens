@@ -1,22 +1,16 @@
 import express from 'express';
-import { verifyFirebaseToken } from '../middleware/verifyFirebaseToken.js';
-import { matchJob } from '../services/matchJob.js';
+import { requiredText } from '../http-errors.js';
 
-const router = express.Router();
-
-// POST /api/match
-router.post('/', verifyFirebaseToken, async (req, res) => {
-  try {
-    const { jobDescription } = req.body;
-    if (!jobDescription) {
-      return res.status(400).json({ error: 'jobDescription is required' });
+export default function matchRouter(authenticate, matchJob) {
+  const router = express.Router();
+  router.post('/', authenticate, async (req, res, next) => {
+    try {
+      const description = requiredText(req.body?.jobDescription, 'Job description', 20000);
+      const result = await matchJob(description, req.user.uid);
+      res.json({ success: true, result });
+    } catch (err) {
+      next(err);
     }
-    const result = await matchJob(jobDescription, req.user.uid);
-    res.json({ success: true, result });
-  } catch (err) {
-    console.error('Match error:', err);
-    res.status(500).json({ error: err.message });
-  }
-});
-
-export default router;
+  });
+  return router;
+}

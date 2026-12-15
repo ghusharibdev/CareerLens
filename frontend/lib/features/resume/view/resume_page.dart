@@ -14,25 +14,41 @@ class ResumePage extends StatefulWidget {
 
 class _ResumePageState extends State<ResumePage> {
   final _vm = ResumeViewModel();
+  bool _picking = false;
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void initState() {
     super.initState();
-    _vm.loadResume().then((_) => setState(() {}));
+    _vm.loadResume(_refresh);
   }
 
   Future<void> _pick() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['pdf'],
-      withData: true,
-    );
-    if (result != null && result.files.single.bytes != null) {
-      await _vm.uploadResumeBytes(
-        result.files.single.bytes!,
-        result.files.single.name,
-        () => setState(() {}),
+    if (_picking || _vm.loading) return;
+    _picking = true;
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+        withData: true,
       );
+      if (!mounted || result == null) return;
+      final file = result.files.single;
+      final bytes = file.bytes;
+      if (bytes == null) {
+        _vm.error = 'Could not read the selected PDF.';
+        _refresh();
+        return;
+      }
+      await _vm.uploadResumeBytes(bytes, file.name, _refresh);
+    } catch (_) {
+      _vm.error = 'Could not open the file picker.';
+      _refresh();
+    } finally {
+      _picking = false;
     }
   }
 
@@ -44,7 +60,7 @@ class _ResumePageState extends State<ResumePage> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: _vm.resume != null
-              ? _ResumeUploaded(vm: _vm)
+              ? _ResumeUploaded(vm: _vm, onPick: _pick)
               : _ResumeEmpty(vm: _vm, onPick: _pick),
         ),
       ),
@@ -160,11 +176,12 @@ class _ResumeEmpty extends StatelessWidget {
 
 class _ResumeUploaded extends StatelessWidget {
   final ResumeViewModel vm;
-  const _ResumeUploaded({required this.vm});
+  final VoidCallback onPick;
+  const _ResumeUploaded({required this.vm, required this.onPick});
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
+    final tile = ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       tileColor: AppTheme.surface,
       shape: RoundedRectangleBorder(
@@ -193,5 +210,15 @@ class _ResumeUploaded extends StatelessWidget {
       trailing: const Icon(Icons.check_circle_outline,
           color: AppTheme.success, size: 22),
     ).animate().fadeIn();
+    return ListView(children: [
+      tile,
+      const SizedBox(height: 16),
+      OutlinedButton(
+        onPressed: vm.loading ? null : onPick,
+        child: Text(vm.loading ? (vm.statusMessage ?? 'Working...') : 'Replace PDF'),
+      ),
+      if (vm.error != null)
+        Text(vm.error!, style: const TextStyle(color: AppTheme.danger)),
+    ]);
   }
 }

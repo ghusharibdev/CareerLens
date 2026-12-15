@@ -13,7 +13,7 @@ class AuthViewModel {
       currentUser = FirebaseAuth.instance.currentUser;
       return null;
     } on FirebaseAuthException catch (e) {
-      return e.message;
+      return e.message ?? 'Authentication failed. Try again.';
     }
   }
 
@@ -31,13 +31,14 @@ class AuthViewModel {
         'uid': cred.user!.uid,
         'email': email,
         'displayName': name,
-        'hasResume': false,
         'createdAt': FieldValue.serverTimestamp(),
-      });
+      }, SetOptions(merge: true));
       currentUser = FirebaseAuth.instance.currentUser;
       return null;
     } on FirebaseAuthException catch (e) {
-      return e.message;
+      return e.message ?? 'Authentication failed. Try again.';
+    } catch (_) {
+      return 'Your account was created, but setup could not finish. Try signing in.';
     }
   }
 
