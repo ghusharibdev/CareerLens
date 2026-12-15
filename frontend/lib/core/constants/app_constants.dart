@@ -1,7 +1,13 @@
 class AppConstants {
-  static const String baseUrl = 'http://192.168.1.17:3000';
+  static const baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://localhost:3000',
+  );
+  static const maxResumeBytes = 5 * 1024 * 1024;
+  static const maxJobDescriptionLength = 20000;
+  static const maxQuestionLength = 4000;
 
-  static const String resumeEmbedEndpoint = '/api/resume/embed';
-  static const String matchEndpoint = '/api/match';
-  static const String chatEndpoint = '/api/chat';
+  static const resumeEmbedEndpoint = '/api/resume/embed';
+  static const matchEndpoint = '/api/match';
+  static const chatEndpoint = '/api/chat';
 }

@@ -1,32 +1,23 @@
-import admin from 'firebase-admin';
-import { createRequire } from 'module';
-import { resolve } from 'path';
-import * as dotenv from 'dotenv';
-dotenv.config();
+import { existsSync, readFileSync } from 'node:fs';
+import { getApps, initializeApp, applicationDefault, cert } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 
-const require = createRequire(import.meta.url);
-
-// Initialize Firebase Admin once
-if (!admin.apps.length) {
-  // resolve from backend/ root (where you run node src/index.js)
-  const serviceAccount = require(resolve(process.cwd(), 'serviceAccountKey.json'));
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount),
-  });
+export function initializeFirebase() {
+  if (getApps().length) return;
+  const path = process.env.FIREBASE_SERVICE_ACCOUNT_PATH ||
+    (existsSync('serviceAccountKey.json') ? 'serviceAccountKey.json' : null);
+  const credential = path ? cert(JSON.parse(readFileSync(path, 'utf8'))) : applicationDefault();
+  initializeApp({ credential });
 }
 
-export const verifyFirebaseToken = async (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'No token provided' });
-  }
+export async function verifyFirebaseToken(req, res, next) {
+  const token = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization || '')?.[1];
+  if (!token) return res.status(401).json({ error: 'Sign in to continue.' });
 
-  const token = authHeader.split('Bearer ')[1];
   try {
-    const decoded = await admin.auth().verifyIdToken(token);
-    req.user = decoded;
-    next();
-  } catch (err) {
-    return res.status(401).json({ error: 'Invalid token' });
+    req.user = await getAuth().verifyIdToken(token);
+  } catch {
+    return res.status(401).json({ error: 'Your session has expired. Sign in again.' });
   }
-};
+  next();
+}

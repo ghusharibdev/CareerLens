@@ -22,6 +22,8 @@ class JobModel {
   });
 
   factory JobModel.fromMap(Map<String, dynamic> map, String id) {
+    final score = map['matchScore'];
+    final createdAt = map['createdAt'];
     return JobModel(
       id: id,
       userId: map['userId'] ?? '',
@@ -29,11 +31,10 @@ class JobModel {
       company: map['company'] ?? '',
       jobDescription: map['jobDescription'] ?? '',
       status: map['status'] ?? 'applied',
-      matchScore: map['matchScore'],
-      // handle both Timestamp and null safely
-      createdAt: map['createdAt'] != null
-          ? (map['createdAt'] as Timestamp).toDate()
-          : DateTime.now(),
+      matchScore: score is num && score.isFinite
+          ? score.round().clamp(0, 100).toInt()
+          : null,
+      createdAt: createdAt is Timestamp ? createdAt.toDate() : DateTime.now(),
     );
   }
 

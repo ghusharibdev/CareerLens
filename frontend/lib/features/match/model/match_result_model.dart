@@ -14,12 +14,15 @@ class MatchResultModel {
   });
 
   factory MatchResultModel.fromMap(Map<String, dynamic> map) {
+    List<String> strings(Object? value) =>
+        value is List ? value.whereType<String>().toList() : [];
+    final score = map['matchScore'];
     return MatchResultModel(
-      matchScore: map['matchScore'] ?? 0,
-      matchedSkills: List<String>.from(map['matchedSkills'] ?? []),
-      skillGaps: List<String>.from(map['skillGaps'] ?? []),
-      talkingPoints: List<String>.from(map['talkingPoints'] ?? []),
-      suggestedQuestions: List<String>.from(map['suggestedQuestions'] ?? []),
+      matchScore: score is num && score.isFinite ? score.round().clamp(0, 100).toInt() : 0,
+      matchedSkills: strings(map['matchedSkills']),
+      skillGaps: strings(map['skillGaps']),
+      talkingPoints: strings(map['talkingPoints']),
+      suggestedQuestions: strings(map['suggestedQuestions']),
     );
   }
 

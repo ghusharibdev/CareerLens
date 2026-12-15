@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 
 class AppCard extends StatelessWidget {
@@ -101,14 +101,14 @@ class ScoreGauge extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(color: _color, width: 3),
-        color: _color.withOpacity(0.08),
+        color: _color.withValues(alpha: 0.08),
       ),
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text('$score', style: TextStyle(color: _color, fontSize: 22, fontWeight: FontWeight.w700)),
-            Text('%', style: TextStyle(color: _color.withOpacity(0.7), fontSize: 11)),
+            Text('%', style: TextStyle(color: _color.withValues(alpha: 0.7), fontSize: 11)),
           ],
         ),
       ),
@@ -135,9 +135,9 @@ class StatusBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: _color.withOpacity(0.12),
+        color: _color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _color.withOpacity(0.3)),
+        border: Border.all(color: _color.withValues(alpha: 0.3)),
       ),
       child: Text(
         status,

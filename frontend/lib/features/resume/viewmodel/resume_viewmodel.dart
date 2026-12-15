@@ -1,9 +1,8 @@
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:dio/dio.dart' as dio;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
 import '../model/resume_model.dart';
@@ -14,15 +13,29 @@ class ResumeViewModel {
   String? error;
   String? statusMessage;
 
-  final _supabase = Supabase.instance.client;
-
-  Future<void> loadResume() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return;
-    final doc =
-        await FirebaseFirestore.instance.collection('resumes').doc(uid).get();
-    if (doc.exists) {
-      resume = ResumeModel.fromMap(doc.data()!);
+  Future<void> loadResume(VoidCallback onUpdate) async {
+    loading = true;
+    error = null;
+    statusMessage = 'Loading resume...';
+    onUpdate();
+    try {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) {
+        error = 'Sign in to view your resume.';
+        return;
+      }
+      final doc = await FirebaseFirestore.instance
+          .collection('resumes')
+          .doc(uid)
+          .get();
+      final data = doc.data();
+      resume = data == null ? null : ResumeModel.fromMap(data);
+    } catch (_) {
+      error = 'Could not load your resume. Please try again.';
+    } finally {
+      loading = false;
+      statusMessage = null;
+      onUpdate();
     }
   }
 
@@ -31,60 +44,33 @@ class ResumeViewModel {
     String fileName,
     VoidCallback onUpdate,
   ) async {
+    if (loading) return;
     final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return;
+    if (uid == null || bytes.isEmpty || bytes.length > AppConstants.maxResumeBytes) {
+      error = uid == null
+          ? 'Sign in to upload a resume.'
+          : 'Choose a nonempty PDF that is 5 MiB or smaller.';
+      onUpdate();
+      return;
+    }
 
     loading = true;
     error = null;
-    statusMessage = 'Uploading resume...';
+    statusMessage = 'Indexing resume...';
     onUpdate();
-
     try {
-      // 1. Upload to Supabase Storage
-      final path = '$uid/$fileName';
-      await _supabase.storage.from('resumes').uploadBinary(
-            path,
-            bytes,
-            fileOptions:
-                const FileOptions(contentType: 'application/pdf', upsert: true),
-          );
-      final downloadUrl = _supabase.storage.from('resumes').getPublicUrl(path);
-
-      statusMessage = 'Embedding resume with AI...';
-      onUpdate();
-
-      // 2. Send bytes to backend for Qdrant embedding
-      final formData = dio.FormData.fromMap({
-        'resume': dio.MultipartFile.fromBytes(bytes, filename: fileName),
-      });
       await ApiClient().dio.post(
-            AppConstants.resumeEmbedEndpoint,
-            data: formData,
-            options: dio.Options(contentType: 'multipart/form-data'),
-          );
-
-      // 3. Save metadata to Firestore
-      resume = ResumeModel(
-        userId: uid,
-        fileName: fileName,
-        downloadUrl: downloadUrl,
-        uploadedAt: DateTime.now(),
+        AppConstants.resumeEmbedEndpoint,
+        data: dio.FormData.fromMap({
+          'resume': dio.MultipartFile.fromBytes(bytes, filename: fileName),
+        }),
+        options: dio.Options(receiveTimeout: const Duration(minutes: 3)),
       );
-      await FirebaseFirestore.instance
-          .collection('resumes')
-          .doc(uid)
-          .set(resume!.toMap());
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .update({'hasResume': true});
-
+      await loadResume(onUpdate);
+    } catch (err) {
+      error = ApiClient.errorMessage(err, 'Could not upload your resume.');
+    } finally {
       loading = false;
-      statusMessage = null;
-      onUpdate();
-    } catch (e) {
-      loading = false;
-      error = e.toString();
       statusMessage = null;
       onUpdate();
     }
